@@ -77,7 +77,7 @@ bash scripts/03_build.sh
 
 | 变量 | 作用 |
 |---|---|
-| `SIM_ONLY=1` | `generateProject` 时加 `--disableProvisioningProfiles`，跳过签名 |
+| `SIM_ONLY=1` | 模拟器专用：`generateProject` 加 `--xcodeManagedCodesigning --disableProvisioningProfiles`，`build` 加 `--xcodeManagedCodesigning`（均不依赖本机证书） |
 | `OVERRIDE_XCODE=1` | 跳过 Xcode 版本校验（`--overrideXcodeVersion`），上游升级后版本不一致时用 |
 | `CONFIGURATION=debug_arm64` | `03_build.sh` 构建配置，默认 `release_arm64` |
 | `BUILD_NUMBER=...` | 构建号，默认按时间生成 |

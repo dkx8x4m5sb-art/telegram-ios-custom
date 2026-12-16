@@ -18,7 +18,9 @@ args=(
 )
 
 if [ "${SIM_ONLY:-0}" = "1" ]; then
-  args+=(--disableProvisioningProfiles)
+  # Make.py 的签名来源三选一为必填，--disableProvisioningProfiles 不是该组的成员，
+  # 因此仍要带上 --xcodeManagedCodesigning（其 resolve 不依赖本机证书），再叠加免 profile 开关
+  args+=(--xcodeManagedCodesigning --disableProvisioningProfiles)
   echo "模式：仅模拟器（不签名）"
 else
   args+=(--xcodeManagedCodesigning)

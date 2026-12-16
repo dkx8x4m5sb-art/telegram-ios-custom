@@ -27,11 +27,8 @@ args=(
   --outputBuildArtifactsPath="$DIST"
 )
 
-if [ "${SIM_ONLY:-0}" = "1" ]; then
-  args+=(--disableProvisioningProfiles)
-else
-  args+=(--xcodeManagedCodesigning)
-fi
+# build 子命令的签名来源三选一必填；xcodeManaged 不依赖本机证书，本地与 CI 通用
+args+=(--xcodeManagedCodesigning)
 
 if [ "${OVERRIDE_XCODE:-0}" = "1" ]; then
   args=(--overrideXcodeVersion "${args[@]}")
