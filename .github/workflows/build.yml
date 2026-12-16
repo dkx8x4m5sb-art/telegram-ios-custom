@@ -1,0 +1,55 @@
+name: build-ios
+
+# 手动触发的自托管构建。前置条件：
+#   1) 在仓库 Settings -> Actions -> Runners 注册本机 Mac 的 self-hosted runner（label: self-hosted, macOS）
+#   2) runner 机器上仓库工作目录内已放置 config/dev.json（含 api_id / api_hash，不入库）
+# 不使用 GitHub 托管 runner：磁盘配额与 Xcode 27.1 工具链均不满足 Telegram-iOS 全量构建。
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "构建配置"
+        type: choice
+        default: release_arm64
+        options:
+          - release_arm64
+          - debug_arm64
+          - release_sim_arm64
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 600
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 环境检查
+        run: bash scripts/00_env_check.sh
+
+      - name: 拉取上游源码
+        run: bash scripts/01_fetch_upstream.sh
+
+      - name: 检查本地配置
+        run: |
+          if [ ! -f config/dev.json ]; then
+            echo "runner 工作目录缺少 config/dev.json（含 api_id/api_hash），请先放置"
+            exit 1
+          fi
+
+      - name: 生成工程
+        run: bash scripts/02_generate_project.sh
+
+      - name: 构建
+        env:
+          CONFIGURATION: ${{ inputs.configuration }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/03_build.sh
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-custom-${{ inputs.configuration }}-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
