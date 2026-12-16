@@ -32,12 +32,12 @@ on:
           - "yes"
           - "no"
       cache:
-        description: "是否使用 Actions 缓存 Bazel disk_cache（≤10GB，加速后续构建）"
+        description: "是否使用 Actions 缓存 Bazel disk_cache（默认 no：镜像构建后仅剩约 3GB 磁盘）"
         type: choice
-        default: "yes"
+        default: "no"
         options:
-          - "yes"
           - "no"
+          - "yes"
 
 permissions:
   contents: read
