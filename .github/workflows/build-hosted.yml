@@ -31,6 +31,13 @@ on:
         options:
           - "yes"
           - "no"
+      cache:
+        description: "是否使用 Actions 缓存 Bazel disk_cache（≤10GB，加速后续构建）"
+        type: choice
+        default: "yes"
+        options:
+          - "yes"
+          - "no"
 
 permissions:
   contents: read
@@ -58,6 +65,15 @@ jobs:
           echo "CPU: $(sysctl -n hw.ncpu)  内存(字节): $(sysctl -n hw.memsize)"
           df -h /
           bash scripts/00_env_check.sh || true
+
+      - name: 恢复 Bazel 缓存
+        if: inputs.cache == 'yes'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ inputs.configuration }}-${{ github.run_id }}
+          restore-keys: |
+            bazel-${{ inputs.configuration }}-
 
       - name: 生成构建配置
         env:
@@ -140,3 +156,10 @@ jobs:
           path: smoke/
           if-no-files-found: ignore
           retention-days: 3
+
+      - name: 保存 Bazel 缓存
+        if: always() && inputs.cache == 'yes' && inputs.mode != 'recon'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ inputs.configuration }}-${{ github.run_id }}
