@@ -1,0 +1,13 @@
+diff --git a/build-system/Make/Make.py b/build-system/Make/Make.py
+--- a/build-system/Make/Make.py
++++ b/build-system/Make/Make.py
+@@ -672,6 +672,9 @@ def build(bazel, arguments):
+ 
+     bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
+ 
++    if os.getenv('TELEGRAM_DISABLE_PROVISIONING_PROFILES') == '1':
++        bazel_command_line.set_disable_provisioning_profiles()
++
+     bazel_command_line.invoke_build()
+ 
+     # App Store review rejects a non-public libicucore function, and nothing before it does (ICUImportCheck.py).

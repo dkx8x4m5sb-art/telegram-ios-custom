@@ -30,6 +30,22 @@ args=(
 # build 子命令的签名来源三选一必填；xcodeManaged 不依赖本机证书，本地与 CI 通用
 args+=(--xcodeManagedCodesigning)
 
+# 模拟器构建：上游 build 子命令没有 --disableProvisioningProfiles，且无签名材料时
+# 扩展 target 会引用缺失的 @build_configuration//provisioning:*.mobileprovision。
+# 这里打一个最小补丁，让 build 传入 --//Telegram:disableProvisioningProfiles。
+if [ "${SIM_ONLY:-0}" = "1" ]; then
+  export TELEGRAM_DISABLE_PROVISIONING_PROFILES=1
+  PATCH="$ROOT/patches/ci-sim-disable-provisioning-profiles.patch"
+  if [ -f "$PATCH" ]; then
+    if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+      echo "CI 补丁已在工作区"
+    else
+      git -C "$UPSTREAM_DIR" apply "$PATCH"
+      echo "已应用 CI 补丁：模拟器构建跳过 provisioning profile"
+    fi
+  fi
+fi
+
 if [ "${OVERRIDE_XCODE:-0}" = "1" ]; then
   args=(--overrideXcodeVersion "${args[@]}")
   echo "已启用 --overrideXcodeVersion"
