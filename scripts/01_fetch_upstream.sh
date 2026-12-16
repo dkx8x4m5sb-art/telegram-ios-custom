@@ -22,7 +22,7 @@ commit="$(git -C "$UPSTREAM_DIR" rev-parse --short HEAD)"
 mkdir -p config
 printf '%s\n' "$commit" > config/upstream.commit
 
-echo "上游 commit：$commit（已写入 config/upstream.commit）"
+echo "上游 commit：${commit}（已写入 config/upstream.commit）"
 echo "上游 versions.json："
 sed 's/^/  /' "$UPSTREAM_DIR/versions.json"
 echo "如需固定到某个具体提交：git -C $UPSTREAM_DIR checkout <commit> && git -C $UPSTREAM_DIR submodule update --init --recursive"

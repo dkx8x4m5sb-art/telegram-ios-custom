@@ -9,7 +9,7 @@ UPSTREAM="${UPSTREAM_DIR:-upstream/Telegram-iOS}"
 OUT="docs/recon-report.md"
 
 if [ ! -d "$UPSTREAM" ]; then
-  echo "未找到上游源码目录 $UPSTREAM，请先运行 scripts/01_fetch_upstream.sh"
+  echo "未找到上游源码目录 ${UPSTREAM}，请先运行 scripts/01_fetch_upstream.sh"
   exit 1
 fi
 

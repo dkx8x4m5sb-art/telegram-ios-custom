@@ -29,7 +29,7 @@ if command -v xcodebuild >/dev/null 2>&1; then
   echo "  Xcode $xcode_ver"
   case "$xcode_ver" in
     27.1*|27.[2-9]*|27.[1-9][0-9]*) ok "Xcode >= 27.1（与上游 versions.json 一致）" ;;
-    *) warn "上游声明 27.1，当前 $xcode_ver；可设 OVERRIDE_XCODE=1 跳过校验，但需自行处理编译错误" ;;
+    *) warn "上游声明 27.1，当前 ${xcode_ver}；可设 OVERRIDE_XCODE=1 跳过校验，但需自行处理编译错误" ;;
   esac
 else
   err "未找到 xcodebuild，请安装 Xcode 27.1+ 并执行 sudo xcode-select -s /Applications/Xcode.app"
