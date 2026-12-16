@@ -1,0 +1,45 @@
+diff --git a/submodules/TelegramCore/Sources/Network/FetchV2.swift b/submodules/TelegramCore/Sources/Network/FetchV2.swift
+index c916f267..a9e72493 100644
+--- a/submodules/TelegramCore/Sources/Network/FetchV2.swift
++++ b/submodules/TelegramCore/Sources/Network/FetchV2.swift
+@@ -103,16 +103,17 @@ func fetchV2TakeNextPart(ranges: inout [RangeSet<Int64>], partSize: Int64, minPa
+ // The resources this process has refreshed a file reference of, for the log only.
+ private let fetchV2RefreshedFileReferences = Atomic<Set<String>>(value: Set())
+ 
+-private let fastDownloadMasterPendingParts = 16
+-private let fastDownloadCdnPendingParts = 32
+-private let fastDownloadInitialWindow = 6
++// [custom] Raised client-side download parallelism/window and part-size ceiling to reduce client throttling.
++private let fastDownloadMasterPendingParts = 32
++private let fastDownloadCdnPendingParts = 64
++private let fastDownloadInitialWindow = 16
+ private let fastDownloadMinWindow = 2
+ private let fastDownloadFastPartLatency = 1.0
+ private let fastDownloadSlowPartLatency = 2.0
+-private let fastDownloadSmallPartSize: Int64 = 128 * 1024
+-private let fastDownloadLargePartSize: Int64 = 512 * 1024
+-private let fastDownloadLargePartThroughput: Double = 4.0 * 1024.0 * 1024.0
+-private let fastDownloadSmallPartThroughput: Double = 1.5 * 1024.0 * 1024.0
++private let fastDownloadSmallPartSize: Int64 = 256 * 1024
++private let fastDownloadLargePartSize: Int64 = 1024 * 1024
++private let fastDownloadLargePartThroughput: Double = 2.0 * 1024.0 * 1024.0
++private let fastDownloadSmallPartThroughput: Double = 0.75 * 1024.0 * 1024.0
+ private let maxCdnFailuresBeforeFallback = 4
+ private let maxCdnReuploadsPerBlock = 3
+ private let maxCdnTokenRefreshes = 3
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+index bacb57f8..6af07d1f 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+@@ -4894,6 +4894,11 @@ extension ChatControllerImpl {
+                 return
+             }
+             
++            // [custom] Suppress the Premium "download/upload speed limited" upsell overlay.
++            if true {
++                return
++            }
++            
+             switch event {
+             case let .download(subject):
+                 if case let .message(messageId) = subject {

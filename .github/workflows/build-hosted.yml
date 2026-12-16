@@ -24,6 +24,13 @@ on:
         options:
           - debug_sim_arm64
           - release_sim_arm64
+      patches:
+        description: "是否应用 patches/0*.patch 需求改造补丁"
+        type: choice
+        default: "yes"
+        options:
+          - "yes"
+          - "no"
 
 permissions:
   contents: read
@@ -83,6 +90,14 @@ jobs:
 
       - name: 拉取上游源码
         run: bash scripts/01_fetch_upstream.sh
+
+      - name: 应用改造补丁
+        if: inputs.patches == 'yes'
+        run: bash scripts/04_apply_patches.sh
+
+      - name: 校验改造补丁
+        if: inputs.patches == 'yes'
+        run: bash scripts/05_validate_sources.sh
 
       - name: 磁盘占用
         run: df -h /

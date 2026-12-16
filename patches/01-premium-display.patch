@@ -1,0 +1,145 @@
+diff --git a/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift b/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
+index 642623ea..1a3f1ab3 100644
+--- a/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
++++ b/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
+@@ -148,20 +148,8 @@ public final class ChatEntityKeyboardInputNode: ChatInputNode {
+     }
+ 
+     public static func hasPremium(context: AccountContext, chatPeerId: EnginePeer.Id?, premiumIfSavedMessages: Bool) -> Signal<Bool, NoError> {
+-        let hasPremium: Signal<Bool, NoError>
+-        if premiumIfSavedMessages, let chatPeerId = chatPeerId, chatPeerId == context.account.peerId {
+-            hasPremium = .single(true)
+-        } else {
+-            hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+-            |> map { peer -> Bool in
+-                guard case let .user(user) = peer else {
+-                    return false
+-                }
+-                return user.isPremium
+-            }
+-            |> distinctUntilChanged
+-        }
+-        return hasPremium
++        // [custom] Membership system removed: unlock Premium emoji/sticker UI client-side.
++        return .single(true)
+     }
+ 
+     public static func inputData(
+diff --git a/submodules/TelegramUI/Components/EntityKeyboard/Sources/EmojiPagerContentSignals.swift b/submodules/TelegramUI/Components/EntityKeyboard/Sources/EmojiPagerContentSignals.swift
+index c7b08f6f..5bbc5c7e 100644
+--- a/submodules/TelegramUI/Components/EntityKeyboard/Sources/EmojiPagerContentSignals.swift
++++ b/submodules/TelegramUI/Components/EntityKeyboard/Sources/EmojiPagerContentSignals.swift
+@@ -12,20 +12,8 @@ import FlatSerialization
+ 
+ public extension EmojiPagerContentComponent {    
+     private static func hasPremium(context: AccountContext, chatPeerId: EnginePeer.Id?, premiumIfSavedMessages: Bool) -> Signal<Bool, NoError> {
+-        let hasPremium: Signal<Bool, NoError>
+-        if premiumIfSavedMessages, let chatPeerId = chatPeerId, chatPeerId == context.account.peerId {
+-            hasPremium = .single(true)
+-        } else {
+-            hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+-            |> map { peer -> Bool in
+-                guard case let .user(user) = peer else {
+-                    return false
+-                }
+-                return user.isPremium
+-            }
+-            |> distinctUntilChanged
+-        }
+-        return hasPremium
++        // [custom] Membership system removed: unlock Premium emoji UI client-side.
++        return .single(true)
+     }
+     
+     enum Subject: Equatable {
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+index db6637da..293ab525 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+@@ -291,11 +291,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
+     
+     let premiumConfiguration = PremiumConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 })
+     let isPremiumDisabled = premiumConfiguration.isPremiumDisabled
+-    if !isPremiumDisabled || context.isPremium {
+-        items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 100, label: .text(""), text: presentationData.strings.Settings_Premium, icon: PresentationResourcesSettings.premium, action: {
+-            interaction.openSettings(.premium)
+-        }))
+-    }
++    // [custom] Membership system removed: no Premium row in settings.
+     if let starsState = data.starsState {
+         if !isPremiumDisabled || abs(starsState.balance.value) > 0 {
+             let balanceText: NSAttributedString
+@@ -330,18 +326,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
+             }))
+         }
+     }
+-    if !isPremiumDisabled || context.isPremium {
+-        items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 104, label: .text(""), additionalBadgeLabel: nil, text: presentationData.strings.Settings_Business, icon: PresentationResourcesSettings.business, action: {
+-            interaction.openSettings(.businessSetup)
+-        }))
+-    }
+-    if let starsState = data.starsState {
+-        if !isPremiumDisabled || starsState.balance > StarsAmount.zero {
+-            items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 105, label: .text(""), text: presentationData.strings.Settings_SendGift, icon: PresentationResourcesSettings.premiumGift, action: {
+-                interaction.openSettings(.premiumGift)
+-            }))
+-        }
+-    }
++    // [custom] Membership system removed: no Business / Premium Gift rows in settings.
+     
+     if let settings = data.globalSettings {
+         if settings.hasPassport {
+diff --git a/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift b/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+index a1e5ad4e..bfc52f7a 100644
+--- a/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
++++ b/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+@@ -215,21 +215,14 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection,
+ 
+     var payment: [SettingsRow] = []
+     let showsPremium = !f.premiumDisabled || f.contextIsPremium
+-    if showsPremium {
+-        payment.append(.premium)
+-    }
++    // [custom] Membership system removed: hide Premium / Business / Premium Gift rows.
++    _ = showsPremium
+     if let starsValue = f.starsValue, !f.premiumDisabled || starsValue != 0 {
+         payment.append(.stars(showsBalance: starsValue != 0))
+     }
+     if let tonValue = f.tonValue, tonValue != 0 {
+         payment.append(.ton)
+     }
+-    if showsPremium {
+-        payment.append(.business)
+-    }
+-    if f.starsValue != nil, !f.premiumDisabled || f.starsIsPositive {
+-        payment.append(.sendGift)
+-    }
+     rows[.payment] = payment
+ 
+     var extra: [SettingsRow] = []
+diff --git a/submodules/TelegramUI/Sources/AccountContext.swift b/submodules/TelegramUI/Sources/AccountContext.swift
+index fcb2d3ab..2567a88b 100644
+--- a/submodules/TelegramUI/Sources/AccountContext.swift
++++ b/submodules/TelegramUI/Sources/AccountContext.swift
+@@ -332,7 +332,9 @@ public final class AccountContextImpl: AccountContext {
+         self.userLimits = premium?.userLimits ?? EngineConfiguration.UserLimits(UserLimitsConfiguration.defaultValue)
+         self.peerNameColors = PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors)
+         self.audioTranscriptionTrial = AudioTranscription.TrialState.defaultValue
+-        self.isPremium = premium?.isPremium ?? false
++        // [custom] Display layer treats the account as Premium so all membership entries/prompts are hidden.
++        // Request layer keeps the real account limits (`userLimits` below still follows the actual subscription).
++        self.isPremium = true
+         self.isFrozen = false
+         
+         self.downloadedMediaStoreManager = DownloadedMediaStoreManagerImpl(postbox: account.postbox, accountManager: sharedContext.accountManager)
+@@ -622,7 +624,9 @@ public final class AccountContextImpl: AccountContext {
+             guard let self = self else {
+                 return
+             }
+-            self.isPremium = isPremium
++            // [custom] Keep the display-layer Premium flag always on; `userLimits` still reflects the real account.
++            _ = isPremium
++            self.isPremium = true
+             self.userLimits = userLimits
+         })
+         

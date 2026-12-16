@@ -1,0 +1,59 @@
+diff --git a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
+index 73d5fa38..fcdfed0b 100644
+--- a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
++++ b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
+@@ -1073,15 +1073,8 @@ final class TextProcessingContentComponent: Component {
+                                 return
+                             }
+                             
+-                            let hasPremium = await (component.context.engine.data.get(
+-                                TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)
+-                            )
+-                            |> map { peer -> Bool in
+-                                guard case let .user(user) = peer else {
+-                                    return false
+-                                }
+-                                return user.isPremium
+-                            }).get()
++                            // [custom] Translation / AI text tools are not gated by Premium on the client.
++                            let hasPremium = true
+                             let userLimits = await component.context.engine.data.get(
+                                 TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: hasPremium)
+                             ).get()
+@@ -1678,13 +1671,8 @@ private final class TextProcessingSheetComponent: Component {
+                 let previousSupportedOrientations = controller.supportedOrientations
+                 
+                 let availableMessageEffects = await (component.context.availableMessageEffects |> take(1)).get()
+-                let hasPremium = await (component.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
+-                |> map { peer -> Bool in
+-                    guard case let .user(user) = peer else {
+-                        return false
+-                    }
+-                    return user.isPremium
+-                }).get()
++                // [custom] Message effects / send options are not gated by Premium on the client.
++                let hasPremium = true
+                 
+                 let peerStatus = await (component.context.engine.data.get(
+                     TelegramEngine.EngineData.Item.Peer.Presence(id: peerId)
+diff --git a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingTranslateContentComponent.swift b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingTranslateContentComponent.swift
+index 28785a65..0f42276b 100644
+--- a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingTranslateContentComponent.swift
++++ b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingTranslateContentComponent.swift
+@@ -358,14 +358,12 @@ final class TextProcessingTranslateContentComponent: Component {
+                         if !self.isUpdating {
+                             self.state?.updated(transition: .spring(duration: 0.4))
+                         }
+-                    }, error: { [weak self] error in
++                    }, error: { [weak self] _ in
+                         guard let self, let component = self.component else {
+                             return
+                         }
+                         component.externalState.isProcessing = false
+-                        if case .nonPremiumFlood = error {
+-                            component.externalState.nonPremiumFloodTriggered = true
+-                        }
++                        // [custom] Do not surface the Premium upsell for server-side AI flood limits.
+                         if !self.isUpdating {
+                             self.state?.updated(transition: .spring(duration: 0.4))
+                         }

@@ -1,0 +1,35 @@
+# 改造补丁说明
+
+所有补丁位于 `patches/`，按文件名顺序由 `scripts/04_apply_patches.sh` 幂等应用到上游（`git apply`）。
+补丁内容均为最小改动，并以 `[custom]` 注释标记，便于升级上游时冲突定位。
+
+| 补丁 | 需求 | 改动文件 | 作用 | 边界 |
+|---|---|---|---|---|
+| `01-premium-display.patch` | 去掉会员系统（展示层） | `AccountContext.swift`、`SettingsRows.swift`、`PeerInfoSettingsItems.swift`、`ChatEntityKeyboardInputNode.swift`、`EmojiPagerContentSignals.swift` | `AccountContext.isPremium` 固定 `true`（`userLimits` 仍按真实账号）；新旧设置页删除 Premium/Business/Premium Gift 行；贴纸/Emoji 的 `hasPremium` 固定 `true` | 界面不再出现会员入口/引导；服务端按真实订阅下发的上限（上传大小、贴纸包数等）仍然生效 |
+| `02-translation-unlocked.patch` | 全局翻译不需要会员 | `TextProcessingScreen.swift`、`TextProcessingTranslateContentComponent.swift` | 两处 `hasPremium` 固定 `true`；AI 文本处理收到 `AICOMPOSE_FLOOD_PREMIUM` 时不再展示「升级会员」按钮 | 普通消息/聊天翻译本身上游已无会员门；服务端 AI 额度限制无法绕过 |
+| `03-download-unthrottle.patch` | 去除下载限速 | `FetchV2.swift`、`ChatControllerLoadDisplayNode.swift` | 并发 16→32、CDN 并行 32→64、初始窗口 6→16、分片 128K→256K / 512K→1M、吞吐阈值下调；关闭「下载限速，开通会员提速」弹窗 | 服务端 `FLOOD_PREMIUM_WAIT` 限速仍在；本地测速按 `docs/acceptance.md` 验证收益 |
+| `ci-sim-disable-provisioning-profiles.patch` | CI 模拟器构建 | `build-system/Make/Make.py` | 仅在 `SIM_ONLY=1` 且 `TELEGRAM_DISABLE_PROVISIONING_PROFILES=1` 时给 bazel 注入 `--//Telegram:disableProvisioningProfiles` | 真机构建不启用 |
+
+## 应用与校验
+
+```bash
+bash scripts/01_fetch_upstream.sh      # 按 config/upstream.pin 检出上游
+bash scripts/04_apply_patches.sh       # 幂等应用 patches/0*.patch
+bash scripts/05_validate_sources.sh    # 标记检查 + swiftc -parse 语法检查（需 macOS）
+bash scripts/02_generate_project.sh
+bash scripts/03_build.sh
+```
+
+## 回滚
+
+上游工作区是独立 git 仓库，直接还原即可（不改 `config/upstream.pin` 的提交）：
+
+```bash
+git -C upstream/Telegram-iOS checkout -- .
+```
+
+或单独撤销某个补丁：
+
+```bash
+git -C upstream/Telegram-iOS apply --reverse patches/01-premium-display.patch
+```

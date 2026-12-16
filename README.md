@@ -18,11 +18,11 @@
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| 1 | 环境与基线锁定 | 脚本 `00_env_check.sh`、`01_fetch_upstream.sh` 已就绪，待在你的 Mac 上执行 |
-| 2 | 原版构建跑通 | 脚本 `02_generate_project.sh`、`03_build.sh` 已就绪，待执行 |
-| 3 | 改造点勘察 | `scripts/recon.sh` + `docs/recon.md` 已就绪 |
-| 4 | 逐项改造与回归 | 未开始（需要阶段 3 的定位结果） |
-| 5 | 签名分发与验收 | `docs/acceptance.md` 已就绪 |
+| 1 | 环境与基线锁定 | 完成：`config/upstream.pin` 固定上游 `4334a02`（app 13.5 / Xcode 27.1 / macOS 27 / Bazel 9.2.0），`00/01` 脚本就绪 |
+| 2 | 原版构建跑通 | 进行中：GitHub 托管 `xcode-27` runner 已跑通「拉源码 → 生成工程」，正在验证完整编译链路 |
+| 3 | 改造点勘察 | 完成：`docs/recon.md` 已按源码填写，报告见 `docs/recon-report.md` |
+| 4 | 逐项改造与回归 | 补丁已就绪：`patches/01`（去会员展示）、`patches/02`（翻译放行）、`patches/03`（下载并发与限速弹窗），见 `docs/patches.md`；待编译验证 |
+| 5 | 签名分发与验收 | `docs/acceptance.md` 已就绪，待真机实测 |
 
 ## 前置条件
 
@@ -36,13 +36,19 @@
 
 ```
 config/dev.example.json     构建配置模板（复制为 dev.json 后填写，dev.json 不入库）
-config/upstream.commit      上游 commit 锁定记录（由 01 脚本生成）
+config/upstream.pin         上游 commit 锁定（01 脚本会检出该提交）
+config/upstream.commit      实际检出的上游短 commit（由 01 脚本生成）
+patches/0*.patch            需求改造补丁：01 去会员展示 / 02 翻译放行 / 03 下载优化
+patches/ci-sim-disable-provisioning-profiles.patch  模拟器构建免 profile 补丁（03 脚本自动应用）
 scripts/00_env_check.sh     环境检查：macOS / Xcode / iOS SDK / 磁盘 / 工具 / 配置
-scripts/01_fetch_upstream.sh  克隆或更新上游源码（含 submodules）
+scripts/01_fetch_upstream.sh  克隆或更新上游源码（含 submodules，遵循 upstream.pin）
 scripts/02_generate_project.sh 生成 Xcode 工程（支持 SIM_ONLY=1 免签名模拟器）
 scripts/03_build.sh         构建真机包，产物输出到 dist/
+scripts/04_apply_patches.sh 幂等应用 patches/0*.patch
+scripts/05_validate_sources.sh 补丁标记检查 + swiftc -parse 语法检查
 scripts/recon.sh            阶段 3 勘察：grep 会员/翻译/下载相关判定，输出报告
-docs/recon.md               勘察方法与待填表格
+docs/recon.md               勘察结果（已填写）
+docs/patches.md             补丁说明、应用、回滚
 docs/acceptance.md          功能回归、翻译、会员残留、下载测速验收清单
 .github/workflows/build.yml 自托管 macOS runner 真机构建（手动触发）
 .github/workflows/build-hosted.yml GitHub 托管 xcode-27 镜像冒烟构建（手动触发）
@@ -61,15 +67,19 @@ bash scripts/00_env_check.sh
 # 2) 准备配置：填入 api_id / api_hash / bundle_id / team_id
 cp config/dev.example.json config/dev.json
 
-# 3) 拉取上游源码（较慢，首次约数十分钟）
+# 3) 拉取上游源码（按 config/upstream.pin 检出，较慢，首次约数十分钟）
 bash scripts/01_fetch_upstream.sh
 
-# 4) 生成并打开 Xcode 工程（真机签名走 Xcode 自动管理）
+# 4) 应用并校验需求改造补丁（幂等；不需要改造可跳过）
+bash scripts/04_apply_patches.sh
+bash scripts/05_validate_sources.sh
+
+# 5) 生成并打开 Xcode 工程（真机签名走 Xcode 自动管理）
 bash scripts/02_generate_project.sh
 #    只跑模拟器、不签名：
 SIM_ONLY=1 bash scripts/02_generate_project.sh
 
-# 5) 构建真机包（release_arm64），产物在 dist/
+# 6) 构建真机包（release_arm64），产物在 dist/
 bash scripts/03_build.sh
 ```
 
@@ -92,7 +102,9 @@ bash scripts/03_build.sh
 | `build-ios-hosted`（`build-hosted.yml`） | GitHub 托管 `xcode-27` 镜像 | 阶段 1-2 冒烟：环境检查、拉源码、生成工程、模拟器构建 | 仓库 Secrets 配 `TG_API_ID` / `TG_API_HASH` |
 | `build-ios`（`build.yml`） | 自托管 Mac runner | 真机构建/签名/产物 | runner 工作目录放好 `config/dev.json`；仓库 Settings → Actions → Runners → New self-hosted runner 注册（label 保持 `self-hosted`、`macOS`） |
 
-`build-ios-hosted` 的规格约束：`xcode-27` 镜像（macOS 27 + Xcode 27，arm64，2026-10-15 起 GA）约 3 核 / 7GB 内存 / 14GB 可用磁盘，单作业上限 6 小时。拉取 Telegram-iOS（含 submodules）与 Bazel 构建对磁盘和内存的需求远高于此规格，因此默认以 `recon` 模式跑冒烟；若失败，日志里的 `df -h /` 输出会显示卡在哪一步，再决定是否清理镜像或回到自托管 runner。私有仓库的托管 macOS 分钟按 10 倍计，失败同样计时（Free 套餐每月 2000 分钟 ≈ macOS 实跑 200 分钟），先跑 `recon` 省额度。
+`build-ios-hosted` 的参数：`mode`（`recon` 仅环境+拉源码+生成工程、`compile` 用占位凭证验证完整编译、`build` 需要真实 Secrets）、`configuration`（`debug_sim_arm64` / `release_sim_arm64`）、`patches`（默认 `yes`，应用 `patches/0*.patch` 并做 `swiftc -parse` 语法检查）。
+
+`build-ios-hosted` 的规格约束：`xcode-27` 镜像（macOS 27 + Xcode 27，arm64，2026-10-15 起 GA）约 3 核 / 7GB 内存，单作业上限 6 小时。仓库已改为公开，托管 runner 分钟数免费；但每次运行仍需重新克隆上游并生成工程（实测约 20 分钟），完整编译耗时更长。日志里每一步都打印了 `df -h /`，失败时据此判断是磁盘不足还是代码错误。
 
 两条流水线都依赖本地/仓库配置里的 `api_id`、`api_hash`，**不要把密钥提交进仓库**：托管流水线从 Secrets 注入；自托管流水线读取 runner 本机的 `config/dev.json`（`upstream/` 与 `dist/` 都在 .gitignore 里）。
 
