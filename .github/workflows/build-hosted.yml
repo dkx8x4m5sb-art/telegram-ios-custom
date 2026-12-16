@@ -15,7 +15,8 @@ on:
         default: recon
         options:
           - recon    # 环境检查 + 拉源码 + 生成工程
-          - build    # 追加模拟器构建
+          - compile  # 追加编译（允许占位凭证，用于验证构建链路）
+          - build    # 追加编译（要求已配置真实 TG_API_ID / TG_API_HASH）
       configuration:
         description: "构建配置（recon 模式忽略）"
         type: choice
@@ -55,17 +56,17 @@ jobs:
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_TEAM_ID: ${{ secrets.TG_TEAM_ID }}
           MODE: ${{ inputs.mode }}
         run: |
           if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
-            if [ "$MODE" = "recon" ]; then
-              echo "::warning::未配置 TG_API_ID / TG_API_HASH，recon 模式使用占位凭证（仅链路冒烟，无法登录）"
-              TG_API_ID="00000000"
-              TG_API_HASH="00000000000000000000000000000000"
-            else
+            if [ "$MODE" = "build" ]; then
               echo "缺少 secrets：TG_API_ID / TG_API_HASH"
               exit 1
             fi
+            echo "::warning::未配置 TG_API_ID / TG_API_HASH，${MODE} 模式使用占位凭证（仅验证构建链路，无法登录）"
+            TG_API_ID="00000000"
+            TG_API_HASH="00000000000000000000000000000000"
           fi
           export TG_API_ID TG_API_HASH
           python3 - <<'PY'
@@ -74,7 +75,7 @@ jobs:
           cfg["bundle_id"] = "org." + secrets.token_hex(8) + ".Telegram"
           cfg["api_id"] = os.environ["TG_API_ID"]
           cfg["api_hash"] = os.environ["TG_API_HASH"]
-          cfg["team_id"] = ""
+          cfg["team_id"] = os.environ.get("TG_TEAM_ID") or "0000000000"
           with open("config/dev.json", "w") as f:
               json.dump(cfg, f, ensure_ascii=False, indent=2)
           print("config/dev.json 已生成（未打印密钥）")
@@ -93,7 +94,7 @@ jobs:
         run: df -h /
 
       - name: 构建
-        if: inputs.mode == 'build'
+        if: inputs.mode != 'recon'
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: bash scripts/03_build.sh
@@ -103,7 +104,7 @@ jobs:
         run: df -h /
 
       - name: 上传产物
-        if: inputs.mode == 'build'
+        if: inputs.mode != 'recon'
         uses: actions/upload-artifact@v4
         with:
           name: telegram-custom-${{ inputs.configuration }}-${{ github.run_number }}
