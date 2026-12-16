@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 阶段 2/5：构建真机包（默认 release_arm64），产物输出到 dist/。
 #   CONFIGURATION=debug_arm64|debug_sim_arm64|release_sim_arm64|release_arm64
+#   SIM_ONLY=1        仅模拟器构建（--disableProvisioningProfiles）
 #   BUILD_NUMBER=100001
 #   OVERRIDE_XCODE=1
 set -euo pipefail
@@ -23,9 +24,14 @@ args=(
   --configurationPath="$CONFIG"
   --buildNumber="$BUILD_NUMBER"
   --configuration="$CONFIGURATION"
-  --xcodeManagedCodesigning
   --outputBuildArtifactsPath="$DIST"
 )
+
+if [ "${SIM_ONLY:-0}" = "1" ]; then
+  args+=(--disableProvisioningProfiles)
+else
+  args+=(--xcodeManagedCodesigning)
+fi
 
 if [ "${OVERRIDE_XCODE:-0}" = "1" ]; then
   args=(--overrideXcodeVersion "${args[@]}")

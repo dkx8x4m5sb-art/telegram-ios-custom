@@ -44,7 +44,8 @@ scripts/03_build.sh         构建真机包，产物输出到 dist/
 scripts/recon.sh            阶段 3 勘察：grep 会员/翻译/下载相关判定，输出报告
 docs/recon.md               勘察方法与待填表格
 docs/acceptance.md          功能回归、翻译、会员残留、下载测速验收清单
-.github/workflows/build.yml 自托管 macOS runner 构建流水线（手动触发）
+.github/workflows/build.yml 自托管 macOS runner 真机构建（手动触发）
+.github/workflows/build-hosted.yml GitHub 托管 xcode-27 镜像冒烟构建（手动触发）
 ```
 
 ## 快速开始（Mac 上）
@@ -84,9 +85,16 @@ bash scripts/03_build.sh
 
 ## CI 说明
 
-- **不使用 GitHub 托管 runner**：Telegram-iOS 全量 Bazel 构建的缓存与中间产物远超托管 macOS runner 的磁盘配额（约 14GB），且托管镜像通常不提供 Xcode 27.1 这一较新工具链。
-- 如需远程触发，在你自己的 Mac 上注册 self-hosted runner（仓库 Settings → Actions → Runners → New self-hosted runner，按页面命令执行，保持默认 label `self-hosted` + `macOS`），然后在 Actions 页手动触发 `build-ios`。
-- 流水线依赖 runner 本机存在 `config/dev.json`（含 `api_id`/`api_hash`），**不要把密钥提交进仓库**；首次在 runner 上跑前，在仓库根目录手动放一份 `config/dev.json` 即可（`upstream/` 与 `dist/` 都在 .gitignore 里）。
+当前有两条流水线，按需选择：
+
+| 流水线 | runner | 用途 | 前提 |
+|---|---|---|---|
+| `build-ios-hosted`（`build-hosted.yml`） | GitHub 托管 `xcode-27` 镜像 | 阶段 1-2 冒烟：环境检查、拉源码、生成工程、模拟器构建 | 仓库 Secrets 配 `TG_API_ID` / `TG_API_HASH` |
+| `build-ios`（`build.yml`） | 自托管 Mac runner | 真机构建/签名/产物 | runner 工作目录放好 `config/dev.json`；仓库 Settings → Actions → Runners → New self-hosted runner 注册（label 保持 `self-hosted`、`macOS`） |
+
+`build-ios-hosted` 的规格约束：`xcode-27` 镜像（macOS 27 + Xcode 27，arm64，2026-10-15 起 GA）约 3 核 / 7GB 内存 / 14GB 可用磁盘，单作业上限 6 小时。拉取 Telegram-iOS（含 submodules）与 Bazel 构建对磁盘和内存的需求远高于此规格，因此默认以 `recon` 模式跑冒烟；若失败，日志里的 `df -h /` 输出会显示卡在哪一步，再决定是否清理镜像或回到自托管 runner。私有仓库的托管 macOS 分钟按 10 倍计，失败同样计时（Free 套餐每月 2000 分钟 ≈ macOS 实跑 200 分钟），先跑 `recon` 省额度。
+
+两条流水线都依赖本地/仓库配置里的 `api_id`、`api_hash`，**不要把密钥提交进仓库**：托管流水线从 Secrets 注入；自托管流水线读取 runner 本机的 `config/dev.json`（`upstream/` 与 `dist/` 都在 .gitignore 里）。
 
 ## 已知问题（来自上游 FAQ）
 

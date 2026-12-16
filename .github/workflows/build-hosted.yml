@@ -1,0 +1,101 @@
+name: build-ios-hosted
+
+# GitHub 托管 runner（xcode-27 镜像：macOS 27 + Xcode 27，arm64，2026-10-15 GA）。
+# 规格约 3 核 / 7GB 内存 / 14GB 可用磁盘，单作业上限 6 小时。
+# 定位：阶段 1-2 冒烟（拉源码 + 生成工程 + 模拟器构建）。完整编译可能受磁盘/内存限制失败。
+# 前置：仓库 Settings -> Secrets and variables -> Actions 添加 TG_API_ID、TG_API_HASH。
+# 成本：私有仓库 macOS 分钟按 10 倍计费，失败也计时。
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "执行范围"
+        type: choice
+        default: recon
+        options:
+          - recon    # 环境检查 + 拉源码 + 生成工程
+          - build    # 追加模拟器构建
+      configuration:
+        description: "构建配置（recon 模式忽略）"
+        type: choice
+        default: debug_sim_arm64
+        options:
+          - debug_sim_arm64
+          - release_sim_arm64
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-hosted
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 350
+    env:
+      SIM_ONLY: "1"
+      CONFIGURATION: ${{ inputs.configuration }}
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          echo "CPU: $(sysctl -n hw.ncpu)  内存(字节): $(sysctl -n hw.memsize)"
+          df -h /
+          bash scripts/00_env_check.sh || true
+
+      - name: 生成构建配置
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          test -n "$TG_API_ID" && test -n "$TG_API_HASH" || { echo "缺少 secrets：TG_API_ID / TG_API_HASH"; exit 1; }
+          python3 - <<'PY'
+          import json, os, secrets
+          cfg = json.load(open("config/dev.example.json"))
+          cfg["bundle_id"] = "org." + secrets.token_hex(8) + ".Telegram"
+          cfg["api_id"] = os.environ["TG_API_ID"]
+          cfg["api_hash"] = os.environ["TG_API_HASH"]
+          cfg["team_id"] = ""
+          with open("config/dev.json", "w") as f:
+              json.dump(cfg, f, ensure_ascii=False, indent=2)
+          print("config/dev.json 已生成（未打印密钥）")
+          PY
+
+      - name: 拉取上游源码
+        run: bash scripts/01_fetch_upstream.sh
+
+      - name: 磁盘占用
+        run: df -h /
+
+      - name: 生成 Xcode 工程
+        run: bash scripts/02_generate_project.sh
+
+      - name: 磁盘占用（生成工程后）
+        run: df -h /
+
+      - name: 构建
+        if: inputs.mode == 'build'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/03_build.sh
+
+      - name: 磁盘占用（结束）
+        if: always()
+        run: df -h /
+
+      - name: 上传产物
+        if: inputs.mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-custom-${{ inputs.configuration }}-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
