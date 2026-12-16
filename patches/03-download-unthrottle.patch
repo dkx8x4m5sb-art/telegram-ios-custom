@@ -28,15 +28,16 @@ index c916f267..a9e72493 100644
  private let maxCdnReuploadsPerBlock = 3
  private let maxCdnTokenRefreshes = 3
 diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
-index bacb57f8..6af07d1f 100644
+index bacb57f8..7ba2a932 100644
 --- a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
 +++ b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
-@@ -4894,6 +4894,11 @@ extension ChatControllerImpl {
+@@ -4894,6 +4894,12 @@ extension ChatControllerImpl {
                  return
              }
              
-+            // [custom] Suppress the Premium "download/upload speed limited" upsell overlay.
-+            if true {
++            // [custom] Suppress the Premium "download/upload speed limited" upsell overlay
++            // (runtime switch so the compiler does not treat the code below as unreachable).
++            if ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_SHOW_SPEED_ALERT"] != "1" {
 +                return
 +            }
 +            

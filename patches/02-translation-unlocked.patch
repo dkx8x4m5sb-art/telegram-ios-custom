@@ -1,5 +1,5 @@
 diff --git a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
-index 73d5fa38..fcdfed0b 100644
+index 73d5fa38..8877d056 100644
 --- a/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
 +++ b/submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift
 @@ -1073,15 +1073,8 @@ final class TextProcessingContentComponent: Component {
@@ -16,7 +16,7 @@ index 73d5fa38..fcdfed0b 100644
 -                                return user.isPremium
 -                            }).get()
 +                            // [custom] Translation / AI text tools are not gated by Premium on the client.
-+                            let hasPremium = true
++                            let hasPremium = ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_NO_PREMIUM"] != "1"
                              let userLimits = await component.context.engine.data.get(
                                  TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: hasPremium)
                              ).get()
@@ -32,7 +32,7 @@ index 73d5fa38..fcdfed0b 100644
 -                    return user.isPremium
 -                }).get()
 +                // [custom] Message effects / send options are not gated by Premium on the client.
-+                let hasPremium = true
++                let hasPremium = ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_NO_PREMIUM"] != "1"
                  
                  let peerStatus = await (component.context.engine.data.get(
                      TelegramEngine.EngineData.Item.Peer.Presence(id: peerId)
