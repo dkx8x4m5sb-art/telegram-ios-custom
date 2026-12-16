@@ -55,8 +55,19 @@ jobs:
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          MODE: ${{ inputs.mode }}
         run: |
-          test -n "$TG_API_ID" && test -n "$TG_API_HASH" || { echo "缺少 secrets：TG_API_ID / TG_API_HASH"; exit 1; }
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            if [ "$MODE" = "recon" ]; then
+              echo "::warning::未配置 TG_API_ID / TG_API_HASH，recon 模式使用占位凭证（仅链路冒烟，无法登录）"
+              TG_API_ID="00000000"
+              TG_API_HASH="00000000000000000000000000000000"
+            else
+              echo "缺少 secrets：TG_API_ID / TG_API_HASH"
+              exit 1
+            fi
+          fi
+          export TG_API_ID TG_API_HASH
           python3 - <<'PY'
           import json, os, secrets
           cfg = json.load(open("config/dev.example.json"))
