@@ -126,3 +126,17 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 3
+
+      - name: 模拟器启动冒烟
+        if: inputs.mode != 'recon' && inputs.configuration == 'debug_sim_arm64'
+        continue-on-error: true
+        run: bash scripts/06_smoke_simulator.sh
+
+      - name: 上传冒烟产物
+        if: always() && inputs.mode != 'recon' && inputs.configuration == 'debug_sim_arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-smoke-${{ github.run_number }}
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 3
