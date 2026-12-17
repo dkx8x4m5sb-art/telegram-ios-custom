@@ -24,6 +24,7 @@ on:
         options:
           - debug_sim_arm64
           - release_sim_arm64
+          - debug_arm64    # 真机包（iphoneos，自签证书签名生成，供侧载工具企业证书重签）
       patches:
         description: "是否应用 patches/0*.patch 需求改造补丁"
         type: choice
@@ -51,7 +52,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 350
     env:
-      SIM_ONLY: "1"
+      SIM_ONLY: ${{ contains(inputs.configuration, '_sim_') && '1' || '0' }}
       CONFIGURATION: ${{ inputs.configuration }}
     steps:
       - name: 检出本仓库
@@ -81,6 +82,7 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_TEAM_ID: ${{ secrets.TG_TEAM_ID }}
           MODE: ${{ inputs.mode }}
+          CONFIGURATION: ${{ inputs.configuration }}
         run: |
           if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
             if [ "$MODE" = "build" ]; then
@@ -94,14 +96,18 @@ jobs:
           export TG_API_ID TG_API_HASH
           python3 - <<'PY'
           import json, os, secrets
-          cfg = json.load(open("config/dev.example.json"))
+          configuration = os.environ.get("CONFIGURATION", "")
+          is_device = "_sim_" not in configuration
+          # 真机假签名构建使用 device-fake 模板：team_id 固定为自签证书的团队 C67CF9S4VU
+          template = "config/device-fake.example.json" if is_device else "config/dev.example.json"
+          cfg = json.load(open(template))
           cfg["bundle_id"] = "org." + secrets.token_hex(8) + ".Telegram"
           cfg["api_id"] = os.environ["TG_API_ID"]
           cfg["api_hash"] = os.environ["TG_API_HASH"]
-          cfg["team_id"] = os.environ.get("TG_TEAM_ID") or "0000000000"
+          cfg["team_id"] = "C67CF9S4VU" if is_device else (os.environ.get("TG_TEAM_ID") or "0000000000")
           with open("config/dev.json", "w") as f:
               json.dump(cfg, f, ensure_ascii=False, indent=2)
-          print("config/dev.json 已生成（未打印密钥）")
+          print("config/dev.json 已生成（未打印密钥，模板：%s）" % template)
           PY
 
       - name: 拉取上游源码
@@ -119,6 +125,8 @@ jobs:
         run: df -h /
 
       - name: 生成 Xcode 工程
+        # 真机 Bazel 构建不需要 Xcode 工程，跳过以节省约 15 分钟与磁盘
+        if: inputs.mode == 'recon' || contains(inputs.configuration, '_sim_')
         run: bash scripts/02_generate_project.sh
 
       - name: 磁盘占用（生成工程后）
@@ -129,6 +137,10 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: bash scripts/03_build.sh
+
+      - name: 校验 IPA 平台与签名
+        if: inputs.mode != 'recon'
+        run: bash scripts/09_verify_ipa.sh
 
       - name: 磁盘占用（结束）
         if: always()

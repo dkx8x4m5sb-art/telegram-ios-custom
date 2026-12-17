@@ -22,8 +22,9 @@ for p in sorted(glob.glob('.github/workflows/*.yml')):
     with open(p) as f:
         yaml.safe_load(f)
     print('  [ok]', p)
-json.load(open('config/dev.example.json'))
-print('  [ok] config/dev.example.json')
+for p in sorted(glob.glob('config/*.example.json')):
+    json.load(open(p))
+    print('  [ok]', p)
 PY
 
 echo "== 补丁文件 =="

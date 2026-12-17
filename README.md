@@ -35,7 +35,8 @@
 ## 目录结构
 
 ```
-config/dev.example.json     构建配置模板（复制为 dev.json 后填写，dev.json 不入库）
+config/dev.example.json     构建配置模板（模拟器/普通构建；复制为 dev.json 后填写，dev.json 不入库）
+config/device-fake.example.json 真机假签名构建模板（team_id 固定为自签证书团队 C67CF9S4VU）
 config/upstream.pin         上游 commit 锁定（01 脚本会检出该提交）
 config/upstream.commit      实际检出的上游短 commit（由 01 脚本生成）
 patches/0*.patch            需求改造补丁：01 去会员展示 / 02 翻译放行 / 03 下载优化
@@ -46,6 +47,9 @@ scripts/02_generate_project.sh 生成 Xcode 工程（支持 SIM_ONLY=1 免签名
 scripts/03_build.sh         构建真机包，产物输出到 dist/
 scripts/04_apply_patches.sh 幂等应用 patches/0*.patch
 scripts/05_validate_sources.sh 补丁标记检查 + swiftc -parse 语法检查
+scripts/06_smoke_simulator.sh 模拟器安装启动冒烟（截图 + 日志）
+scripts/08_prepare_device_codesigning.sh 真机构建准备假签名材料（改写 bundle id 的未过期描述文件 + 自签证书）
+scripts/09_verify_ipa.sh    校验产物的平台（iphoneos / iphonesimulator）、架构与签名结构
 scripts/recon.sh            阶段 3 勘察：grep 会员/翻译/下载相关判定，输出报告
 docs/recon.md               勘察结果（已填写）
 docs/patches.md             补丁说明、应用、回滚
@@ -102,7 +106,9 @@ bash scripts/03_build.sh
 | `build-ios-hosted`（`build-hosted.yml`） | GitHub 托管 `xcode-27` 镜像 | 阶段 1-2 冒烟：环境检查、拉源码、生成工程、模拟器构建 | 仓库 Secrets 配 `TG_API_ID` / `TG_API_HASH` |
 | `build-ios`（`build.yml`） | 自托管 Mac runner | 真机构建/签名/产物 | runner 工作目录放好 `config/dev.json`；仓库 Settings → Actions → Runners → New self-hosted runner 注册（label 保持 `self-hosted`、`macOS`） |
 
-`build-ios-hosted` 的参数：`mode`（`recon` 仅环境+拉源码+生成工程、`compile` 用占位凭证验证完整编译、`build` 需要真实 Secrets）、`configuration`（`debug_sim_arm64` / `release_sim_arm64`）、`patches`（默认 `yes`，应用 `patches/0*.patch` 并做 `swiftc -parse` 语法检查）。
+`build-ios-hosted` 的参数：`mode`（`recon` 仅环境+拉源码+生成工程、`compile` 用占位凭证验证完整编译、`build` 需要真实 Secrets）、`configuration`（`debug_sim_arm64` / `release_sim_arm64` / `debug_arm64`）、`patches`（默认 `yes`，应用 `patches/0*.patch` 并做 `swiftc -parse` 语法检查）。
+
+其中 `debug_arm64` 为**真机（iphoneos）包**：不生成 Xcode 工程、直接用 Bazel 构建，签名材料使用上游 `build-system/fake-codesigning` 的自签证书 + 由 `scripts/08_prepare_device_codesigning.sh` 重签生成的未过期描述文件（bundle id 与本次随机 bundle id 一致）。产物用自签证书签名，**不能直接装真机**，需用侧载工具（企业证书 / AltStore 等）重签后安装；系统要求 iOS ≥ 15.0。
 
 `build-ios-hosted` 的规格约束：`xcode-27` 镜像（macOS 27 + Xcode 27，arm64，2026-10-15 起 GA）约 3 核 / 7GB 内存，单作业上限 6 小时。仓库已改为公开，托管 runner 分钟数免费；但每次运行仍需重新克隆上游并生成工程（实测约 20 分钟），完整编译耗时更长。日志里每一步都打印了 `df -h /`，失败时据此判断是磁盘不足还是代码错误。
 
