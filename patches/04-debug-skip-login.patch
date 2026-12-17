@@ -1,0 +1,86 @@
+diff --git a/submodules/TelegramCore/Sources/Account/Account.swift b/submodules/TelegramCore/Sources/Account/Account.swift
+index c3f81b5f..5fd2af34 100644
+--- a/submodules/TelegramCore/Sources/Account/Account.swift
++++ b/submodules/TelegramCore/Sources/Account/Account.swift
+@@ -367,6 +367,39 @@ public func accountWithId(accountManager: AccountManager<TelegramAccountManagerT
+                             }
+                         }
+                         
++                        // [custom] Offline debug account: bypass login by seeding an authorized account state and a local user peer.
++                        // Enabled only at runtime via `TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1` (passed to the simulator via SIMCTL_CHILD_*).
++                        if state == nil, ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_DEBUG_ACCOUNT"] == "1" {
++                            let debugPeerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(424242))
++                            let debugState = AuthorizedAccountState(isTestingEnvironment: false, masterDatacenterId: 2, peerId: debugPeerId, state: nil, invalidatedChannels: [])
++                            state = debugState
++                            transaction.setState(debugState)
++                            let debugUser = TelegramUser(
++                                id: debugPeerId,
++                                accessHash: nil,
++                                firstName: "Debug",
++                                lastName: "User",
++                                username: "debug",
++                                phone: "+10000000000",
++                                photo: [],
++                                botInfo: nil,
++                                restrictionInfo: nil,
++                                flags: [],
++                                emojiStatus: nil,
++                                usernames: [],
++                                storiesHidden: nil,
++                                nameColor: nil,
++                                backgroundEmojiId: nil,
++                                profileColor: nil,
++                                profileBackgroundEmojiId: nil,
++                                subscriberCount: nil,
++                                verificationIconFileId: nil
++                            )
++                            updatePeersCustom(transaction: transaction, peers: [debugUser], update: { _, updated in
++                                return updated
++                            })
++                        }
++                        
+                         let appConfig = transaction.getPreferencesEntry(key: PreferencesKeys.appConfiguration)?.get(AppConfiguration.self) ?? .defaultValue
+                         
+                         let useLeanSyncCore = storedUseLeanSyncCore(transaction: transaction, inputs: leanSyncCoreInputs, accountId: id.int64)
+diff --git a/submodules/TelegramUI/Sources/SharedAccountContext.swift b/submodules/TelegramUI/Sources/SharedAccountContext.swift
+index 6182073c..3c9fc663 100644
+--- a/submodules/TelegramUI/Sources/SharedAccountContext.swift
++++ b/submodules/TelegramUI/Sources/SharedAccountContext.swift
+@@ -661,6 +661,19 @@ public final class SharedAccountContextImpl: SharedAccountContext {
+             }
+         }))
+         
++        // [custom] Offline debug account: make sure an account record exists so the main UI can be opened without login.
++        if ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_DEBUG_ACCOUNT"] == "1" {
++            let _ = accountManager.transaction { transaction -> Void in
++                if transaction.getRecords().isEmpty {
++                    let recordId = transaction.createRecord([
++                        .environment(AccountEnvironmentAttribute(environment: .production)),
++                        .sortOrder(AccountSortOrderAttribute(order: 1))
++                    ])
++                    transaction.setCurrentId(recordId)
++                }
++            }.start()
++        }
++        
+         let startTime = CFAbsoluteTimeGetCurrent()
+         
+         let differenceDisposable = MetaDisposable()
+diff --git a/submodules/TelegramUI/Sources/TelegramRootController.swift b/submodules/TelegramUI/Sources/TelegramRootController.swift
+index 66e74ffe..e116e62d 100644
+--- a/submodules/TelegramUI/Sources/TelegramRootController.swift
++++ b/submodules/TelegramUI/Sources/TelegramRootController.swift
+@@ -279,6 +279,13 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
+         self.accountSettingsController = accountSettingsController
+         self.rootTabController = tabBarController
+         self.pushViewController(tabBarController, animated: false)
++        
++        // [custom] Debug-only: auto-open Settings (`TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1`) so the UI can be checked without login.
++        if ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS"] == "1" {
++            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
++                self?.openSettings(edit: false)
++            }
++        }
+     }
+         
+     public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {

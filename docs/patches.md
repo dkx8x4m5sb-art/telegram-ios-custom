@@ -6,8 +6,9 @@
 | 补丁 | 需求 | 改动文件 | 作用 | 边界 |
 |---|---|---|---|---|
 | `01-premium-display.patch` | 去掉会员系统（展示层） | `AccountContext.swift`、`SettingsRows.swift`、`PeerInfoSettingsItems.swift`、`ChatEntityKeyboardInputNode.swift`、`EmojiPagerContentSignals.swift` | `AccountContext.isPremium` 固定 `true`（`userLimits` 仍按真实账号）；新旧设置页删除 Premium/Business/Premium Gift 行；贴纸/Emoji 的 `hasPremium` 固定 `true` | 界面不再出现会员入口/引导；服务端按真实订阅下发的上限（上传大小、贴纸包数等）仍然生效 |
-| `02-translation-unlocked.patch` | 全局翻译不需要会员 | `TextProcessingScreen.swift`、`TextProcessingTranslateContentComponent.swift` | 两处 `hasPremium` 固定 `true`；AI 文本处理收到 `AICOMPOSE_FLOOD_PREMIUM` 时不再展示「升级会员」按钮 | 普通消息/聊天翻译本身上游已无会员门；服务端 AI 额度限制无法绕过 |
+| `02-translation-unlocked.patch` | 全局翻译不需要会员 | `TextProcessingScreen.swift`、`TextProcessingTranslateContentComponent.swift` | 两处 `hasPremium` 改为运行时开关（默认放行）；AI 文本处理收到 `AICOMPOSE_FLOOD_PREMIUM` 时不再展示「升级会员」按钮 | 普通消息/聊天翻译本身上游已无会员门；服务端 AI 额度限制无法绕过 |
 | `03-download-unthrottle.patch` | 去除下载限速 | `FetchV2.swift`、`ChatControllerLoadDisplayNode.swift` | 并发 16→32、CDN 并行 32→64、初始窗口 6→16、分片 128K→256K / 512K→1M、吞吐阈值下调；关闭「下载限速，开通会员提速」弹窗 | 服务端 `FLOOD_PREMIUM_WAIT` 限速仍在；本地测速按 `docs/acceptance.md` 验证收益 |
+| `04-debug-skip-login.patch` | 离线预览界面（调试用） | `Account.swift`、`SharedAccountContext.swift`、`TelegramRootController.swift` | 运行时环境变量 `TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1` 时：无账户则创建账户记录，并在 postbox 播种 `AuthorizedAccountState` + 本地 `Debug User` 好友，跳过登录直接进入主界面；`TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1` 时启动 3 秒后自动打开设置页 | 仅运行时开关生效，默认为关；无网络授权，聊天/翻译/下载等依赖服务端的功能不可用，仅用于验证界面 |
 | `ci-sim-disable-provisioning-profiles.patch` | CI 模拟器构建 | `build-system/Make/Make.py` | 仅在 `SIM_ONLY=1` 且 `TELEGRAM_DISABLE_PROVISIONING_PROFILES=1` 时给 bazel 注入 `--//Telegram:disableProvisioningProfiles` | 真机构建不启用 |
 
 ## 应用与校验
@@ -18,6 +19,18 @@ bash scripts/04_apply_patches.sh       # 幂等应用 patches/0*.patch
 bash scripts/05_validate_sources.sh    # 标记检查 + swiftc -parse 语法检查（需 macOS）
 bash scripts/02_generate_project.sh
 bash scripts/03_build.sh
+```
+
+## 调试开关（补丁 04）
+
+- `TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1`：跳过登录，创建离线调试账号并进入主界面。
+- `TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1`：进入主界面后 3 秒自动切换到设置页（常与上一个开关一起用）。
+- 模拟器启动时需加 `SIMCTL_CHILD_` 前缀传递环境变量，例如：
+
+```bash
+SIMCTL_CHILD_TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1 \
+SIMCTL_CHILD_TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1 \
+xcrun simctl launch booted org.<hex>.Telegram
 ```
 
 ## 回滚

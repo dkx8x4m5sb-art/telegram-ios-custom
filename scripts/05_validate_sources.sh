@@ -32,6 +32,9 @@ check_marker "submodules/TelegramUI/Components/TextProcessingScreen/Sources/Text
 check_marker "submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingTranslateContentComponent.swift" "[custom]"
 check_marker "submodules/TelegramCore/Sources/Network/FetchV2.swift" "[custom]"
 check_marker "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift" "[custom]"
+check_marker "submodules/TelegramCore/Sources/Account/Account.swift" "[custom]"
+check_marker "submodules/TelegramUI/Sources/SharedAccountContext.swift" "[custom]"
+check_marker "submodules/TelegramUI/Sources/TelegramRootController.swift" "[custom]"
 
 echo "== 2. Swift 语法解析 =="
 if command -v swiftc >/dev/null 2>&1; then

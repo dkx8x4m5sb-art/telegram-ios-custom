@@ -56,8 +56,13 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b
 
 xcrun simctl install "$UDID" "$APP_PATH"
-xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
-sleep 15
+if [ "${SMOKE_DEBUG_ACCOUNT:-0}" = "1" ]; then
+  echo "调试账号模式启动（跳过登录，自动打开设置页）"
+  SIMCTL_CHILD_TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1 SIMCTL_CHILD_TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1 xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
+else
+  xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
+fi
+sleep 20
 
 xcrun simctl io "$UDID" screenshot "$OUT_DIR/launch.png" || true
 # 采集设备日志（构建后 runner 磁盘通常只剩数 GB，空间不足时直接跳过，避免 ENOSPC）
