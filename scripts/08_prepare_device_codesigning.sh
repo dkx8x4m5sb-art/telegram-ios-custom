@@ -45,10 +45,16 @@ security list-keychains -d user -s "$KEYCHAIN" $ORIGINAL_KEYCHAINS
 security import "$P12" -k "$KEYCHAIN" -P '' -T /usr/bin/security -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple: -k "$KPASS" "$KEYCHAIN" >/dev/null
 
-IDENTITY="$(security find-identity -v "$KEYCHAIN" | sed -n 's/^[[:space:]]*[0-9]*) [0-9A-F]* "\(.*\)"/\1/p' | head -1)"
+# 注意：这里不能用 `find-identity -v`。自签证书没有系统信任设置，-v（仅列可信/有效身份）会返回 0 个；
+# 用 -p codesigning 列出全部代码签名身份即可（codesign 本身不要求证书被系统信任）。
+IDENTITY="$(security find-identity -p codesigning "$KEYCHAIN" | sed -n 's/^[[:space:]]*[0-9]*) [0-9A-F]* "\(.*\)"/\1/p' | head -1)"
+if [ -z "$IDENTITY" ]; then
+  echo "[info] find-identity 未列出身份，改用证书主题名"
+  IDENTITY="$(security find-certificate -c "Apple Distribution" -p "$KEYCHAIN" 2>/dev/null | openssl x509 -noout -subject -nameopt oneline,-esc_msb 2>/dev/null | sed -n 's/^subject=CN *= *\(.*\)$/\1/p' | head -1)"
+fi
 if [ -z "$IDENTITY" ]; then
   echo "[fail] 无法从 keychain 解析签名身份"
-  security find-identity -v "$KEYCHAIN" || true
+  security find-identity -p codesigning "$KEYCHAIN" || true
   exit 1
 fi
 echo "假签名身份：$IDENTITY"
@@ -92,7 +98,19 @@ data["ExpirationDate"] = now + datetime.timedelta(days=3650)
 data["UUID"] = str(uuid.uuid4()).upper()
 plistlib.dump(data, open(dst, "wb"))
 PY
-  security cms -S -k "$KEYCHAIN" -N "$IDENTITY" -i "$TMPDIR/$base.new.plist" -o "$OUT/profiles/$base"
+  if ! security cms -S -k "$KEYCHAIN" -N "$IDENTITY" -i "$TMPDIR/$base.new.plist" -o "$OUT/profiles/$base" 2>"$TMPDIR/cms.err"; then
+    echo "  [info] security cms 签名失败，改用 openssl：$(cat "$TMPDIR/cms.err")"
+    if [ ! -f "$TMPDIR/cert.pem" ]; then
+      openssl pkcs12 -in "$SRC/certs/SelfSigned.p12" -passin pass: -nodes -clcerts -legacy -out "$TMPDIR/cert.pem" 2>/dev/null         || openssl pkcs12 -in "$SRC/certs/SelfSigned.p12" -passin pass: -nodes -clcerts -out "$TMPDIR/cert.pem"
+      awk '/BEGIN CERTIFICATE/,/END CERTIFICATE/' "$TMPDIR/cert.pem" > "$TMPDIR/signercert.pem"
+      awk '/BEGIN PRIVATE KEY/,/END PRIVATE KEY/' "$TMPDIR/cert.pem" > "$TMPDIR/signerkey.pem"
+      if [ ! -s "$TMPDIR/signerkey.pem" ]; then
+        awk '/BEGIN RSA PRIVATE KEY/,/END RSA PRIVATE KEY/' "$TMPDIR/cert.pem" > "$TMPDIR/signerkey.pem"
+      fi
+    fi
+    openssl cms -sign -binary -nodetach -in "$TMPDIR/$base.new.plist" \
+      -signer "$TMPDIR/signercert.pem" -inkey "$TMPDIR/signerkey.pem" -outform DER -out "$OUT/profiles/$base"
+  fi
   echo "  [ok] $base"
 done
 
