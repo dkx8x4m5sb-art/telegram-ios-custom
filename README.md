@@ -21,7 +21,7 @@
 | 1 | 环境与基线锁定 | 完成：`config/upstream.pin` 固定上游 `4334a02`（app 13.5 / Xcode 27.1 / macOS 27 / Bazel 9.2.0），`00/01` 脚本就绪 |
 | 2 | 原版构建跑通 | 完成：原版（无补丁）与带补丁版本均在 GitHub 托管 `xcode-27` runner 完整编译成功（模拟器 arm64，约 2.0~2.5 小时） |
 | 3 | 改造点勘察 | 完成：`docs/recon.md` 已按源码填写，报告见 `docs/recon-report.md` |
-| 4 | 逐项改造与回归 | 编译+启动验证完成：`patches/01~04` 应用后编译成功，模拟器启动到引导页（`launch.png`）；新增 `patches/04` 离线调试账号开关（`TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1`）可跳过登录直达主界面/设置页，用于无凭证时验证界面；已登录状态下的功能回归待真实凭证实测 |
+| 4 | 逐项改造与回归 | 编译+界面验证完成：`patches/01~04` 应用后编译成功、冒烟全绿；启用 `TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1` 后跳过登录直达设置页（`launch.png`），页面已无 Premium / Business / Gift 行；翻译放行与下载参数待真实凭证实测 |
 | 5 | 签名分发与验收 | `docs/acceptance.md` 已就绪，待配置真实 `TG_API_ID`/`TG_API_HASH` 与真机签名后实测 |
 
 ## 前置条件
