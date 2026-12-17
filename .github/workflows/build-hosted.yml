@@ -143,6 +143,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: 清理构建中间产物（为模拟器冒烟腾出磁盘）
+        if: inputs.mode != 'recon' && inputs.configuration == 'debug_sim_arm64'
+        run: |
+          echo "清理前："
+          df -h /
+          du -sh upstream/* 2>/dev/null | sort -h | tail -5 || true
+          rm -rf upstream/Telegram-iOS "$HOME/Library/Developer/Xcode/DerivedData" 2>/dev/null || true
+          df -h /
+
       - name: 模拟器启动冒烟
         if: inputs.mode != 'recon' && inputs.configuration == 'debug_sim_arm64'
         continue-on-error: true

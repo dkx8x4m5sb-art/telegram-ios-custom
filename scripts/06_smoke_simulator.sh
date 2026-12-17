@@ -60,7 +60,13 @@ xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
 sleep 15
 
 xcrun simctl io "$UDID" screenshot "$OUT_DIR/launch.png" || true
-xcrun simctl spawn "$UDID" log show --last 45s --style compact 2>/dev/null | grep -iE "$BUNDLE_ID|Telegram" | tail -80 > "$OUT_DIR/launch.log" || true
+# 采集设备日志（构建后 runner 磁盘通常只剩数 GB，空间不足时直接跳过，避免 ENOSPC）
+FREE_MB="$(df -m "$OUT_DIR" | tail -1 | awk '{print $4}')"
+if [ "${FREE_MB:-0}" -gt 500 ]; then
+  xcrun simctl spawn "$UDID" log show --last 45s --style compact 2>/dev/null | grep -iE "$BUNDLE_ID|Telegram" | tail -80 > "$OUT_DIR/launch.log" || true
+else
+  echo "[skip] 磁盘可用仅 ${FREE_MB:-0}MB，跳过采集 launch.log"
+fi
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl shutdown "$UDID" 2>/dev/null || true
 
