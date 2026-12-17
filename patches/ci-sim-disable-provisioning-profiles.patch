@@ -1,12 +1,45 @@
 diff --git a/build-system/Make/Make.py b/build-system/Make/Make.py
+index 2c266a1a..e76bd8d6 100644
 --- a/build-system/Make/Make.py
 +++ b/build-system/Make/Make.py
-@@ -672,6 +672,9 @@ def build(bazel, arguments):
+@@ -50,6 +50,7 @@ class BazelCommandLine:
+         self.show_actions = False
+         self.enable_sandbox = False
+         self.disable_provisioning_profiles = False
++        self.unsigned_ipa = False
+         self.profile_swift = False
+         self.embed_watch_app = False
+         self.watch_api_id = None
+@@ -145,6 +146,9 @@ class BazelCommandLine:
+     def set_disable_provisioning_profiles(self):
+         self.disable_provisioning_profiles = True
+ 
++    def set_unsigned_ipa(self):
++        self.unsigned_ipa = True
++
+     def set_profile_swift(self, value):
+         self.profile_swift = value
+ 
+@@ -310,6 +314,10 @@ class BazelCommandLine:
+         if self.disable_provisioning_profiles:
+             combined_arguments += ['--//Telegram:disableProvisioningProfiles']
+ 
++        if self.unsigned_ipa:
++            # rules_apple: skip legacy codesign (bundle/frameworks stay unsigned, ready for re-signing).
++            combined_arguments += ['--features=disable_legacy_signing']
++
+         combined_arguments += self.common_args
+         combined_arguments += self.common_build_args
+         combined_arguments += self.get_define_arguments()
+@@ -673,6 +681,12 @@ def build(bazel, arguments):
  
      bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
  
 +    if os.getenv('TELEGRAM_DISABLE_PROVISIONING_PROFILES') == '1':
 +        bazel_command_line.set_disable_provisioning_profiles()
++
++    if os.getenv('TELEGRAM_UNSIGNED_IPA') == '1':
++        bazel_command_line.set_unsigned_ipa()
 +
      bazel_command_line.invoke_build()
  

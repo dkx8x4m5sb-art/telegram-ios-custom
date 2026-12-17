@@ -40,7 +40,7 @@ config/device-fake.example.json 真机假签名构建模板（team_id 固定为�
 config/upstream.pin         上游 commit 锁定（01 脚本会检出该提交）
 config/upstream.commit      实际检出的上游短 commit（由 01 脚本生成）
 patches/0*.patch            需求改造补丁：01 去会员展示 / 02 翻译放行 / 03 下载优化
-patches/ci-sim-disable-provisioning-profiles.patch  模拟器构建免 profile 补丁（03 脚本自动应用）
+patches/ci-sim-disable-provisioning-profiles.patch  Make.py 构建开关补丁（模拟器免 profile / 真机未签名，03 脚本自动应用）
 scripts/00_env_check.sh     环境检查：macOS / Xcode / iOS SDK / 磁盘 / 工具 / 配置
 scripts/01_fetch_upstream.sh  克隆或更新上游源码（含 submodules，遵循 upstream.pin）
 scripts/02_generate_project.sh 生成 Xcode 工程（支持 SIM_ONLY=1 免签名模拟器）
@@ -108,7 +108,7 @@ bash scripts/03_build.sh
 
 `build-ios-hosted` 的参数：`mode`（`recon` 仅环境+拉源码+生成工程、`compile` 用占位凭证验证完整编译、`build` 需要真实 Secrets）、`configuration`（`debug_sim_arm64` / `release_sim_arm64` / `debug_arm64`）、`patches`（默认 `yes`，应用 `patches/0*.patch` 并做 `swiftc -parse` 语法检查）。
 
-其中 `debug_arm64` 为**真机（iphoneos）包**：不生成 Xcode 工程、直接用 Bazel 构建，签名材料使用上游 `build-system/fake-codesigning` 的自签证书 + 由 `scripts/08_prepare_device_codesigning.sh` 重签生成的未过期描述文件（bundle id 与本次随机 bundle id 一致）。产物用自签证书签名，**不能直接装真机**，需用侧载工具（企业证书 / AltStore 等）重签后安装；系统要求 iOS ≥ 15.0。
+其中 `debug_arm64` 为**真机（iphoneos）未签名包**：不生成 Xcode 工程、直接用 Bazel 构建，并通过 `--features=disable_legacy_signing` 跳过 codesign（IPA 内无 `_CodeSignature`）。仍由 `scripts/08_prepare_device_codesigning.sh` 生成 bundle id 匹配的未过期假描述文件，仅用于满足规则对设备构建 profile 属性的要求。产物**不能直接安装**，需用侧载工具（企业证书 / AltStore 等）重签后安装；系统要求 iOS ≥ 15.0；构建后用 `09_verify_ipa.sh`（`EXPECT_UNSIGNED=1`）校验平台与未签名状态。
 
 `build-ios-hosted` 的规格约束：`xcode-27` 镜像（macOS 27 + Xcode 27，arm64，2026-10-15 起 GA）约 3 核 / 7GB 内存，单作业上限 6 小时。仓库已改为公开，托管 runner 分钟数免费；但每次运行仍需重新克隆上游并生成工程（实测约 20 分钟），完整编译耗时更长。日志里每一步都打印了 `df -h /`，失败时据此判断是磁盘不足还是代码错误。
 

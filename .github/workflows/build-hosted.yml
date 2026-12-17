@@ -24,7 +24,7 @@ on:
         options:
           - debug_sim_arm64
           - release_sim_arm64
-          - debug_arm64    # 真机包（iphoneos，自签证书签名生成，供侧载工具企业证书重签）
+          - debug_arm64    # 真机包（iphoneos，未签名 IPA，供侧载工具企业证书重签）
       patches:
         description: "是否应用 patches/0*.patch 需求改造补丁"
         type: choice
@@ -140,6 +140,8 @@ jobs:
 
       - name: 校验 IPA 平台与签名
         if: inputs.mode != 'recon'
+        env:
+          EXPECT_UNSIGNED: ${{ contains(inputs.configuration, '_sim_') && '0' || '1' }}
         run: bash scripts/09_verify_ipa.sh
 
       - name: 磁盘占用（结束）

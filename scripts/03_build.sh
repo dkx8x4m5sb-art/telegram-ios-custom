@@ -2,8 +2,9 @@
 # 阶段 2/5：构建安装包，产物输出到 dist/。
 #   CONFIGURATION=debug_arm64|debug_sim_arm64|release_sim_arm64|release_arm64
 #   SIM_ONLY=1        模拟器构建（--xcodeManagedCodesigning + --disableProvisioningProfiles）
-#   SIM_ONLY=0        真机（iphoneos）构建：使用自签证书 + 重新生成的假描述文件（ci-fake-codesigning），
-#                     产出可用侧载工具（企业证书）重签的 IPA；不给 SIM_ONLY 时按 CONFIGURATION 自动判断
+#   SIM_ONLY=0        真机（iphoneos）未签名构建：禁用 codesign（ipa 内无 _CodeSignature），
+#                     保留重新生成的假描述文件以满足 Bazel 规则；产出交给侧载工具（企业证书）重签。
+#                     不给 SIM_ONLY 时按 CONFIGURATION 自动判断
 #   BUILD_NUMBER=100001
 #   OVERRIDE_XCODE=1
 set -euo pipefail
@@ -37,29 +38,33 @@ if [ -z "${SIM_ONLY:-}" ]; then
 fi
 echo "SIM_ONLY=$SIM_ONLY"
 
-if [ "$SIM_ONLY" = "1" ]; then
-  # 模拟器：签名来源三选一必填，xcodeManaged 不依赖本机证书，本地与 CI 通用
-  args+=(--xcodeManagedCodesigning)
-
-  # 模拟器构建：上游 build 子命令没有 --disableProvisioningProfiles，且无签名材料时
-  # 扩展 target 会引用缺失的 @build_configuration//provisioning:*.mobileprovision。
-  # 这里打一个最小补丁，让 build 传入 --//Telegram:disableProvisioningProfiles。
-  export TELEGRAM_DISABLE_PROVISIONING_PROFILES=1
-  PATCH="$ROOT/patches/ci-sim-disable-provisioning-profiles.patch"
-  if [ -f "$PATCH" ]; then
-    if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
-      echo "CI 补丁已在工作区"
-    else
-      git -C "$UPSTREAM_DIR" apply "$PATCH"
-      echo "已应用 CI 补丁：模拟器构建跳过 provisioning profile"
-    fi
+# 上游 build 子命令没有 --disableProvisioningProfiles / 未签名开关，这里打一个最小补丁，
+# 通过环境变量让 Make.py 给 bazel 注入：
+#   TELEGRAM_DISABLE_PROVISIONING_PROFILES=1 -> --//Telegram:disableProvisioningProfiles
+#   TELEGRAM_UNSIGNED_IPA=1                  -> --features=disable_legacy_signing（跳过 codesign）
+PATCH="$ROOT/patches/ci-sim-disable-provisioning-profiles.patch"
+if [ -f "$PATCH" ]; then
+  if git -C "$UPSTREAM_DIR" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+    echo "CI 补丁已在工作区"
+  else
+    git -C "$UPSTREAM_DIR" apply "$PATCH"
+    echo "已应用 CI 补丁（Make.py 构建开关）"
   fi
+fi
+
+if [ "$SIM_ONLY" = "1" ]; then
+  # 模拟器：签名来源三选一必填，xcodeManaged 不依赖本机证书，本地与 CI 通用；
+  # 并注入 --//Telegram:disableProvisioningProfiles 避免扩展 target 引用缺失的 mobileprovision。
+  args+=(--xcodeManagedCodesigning)
+  export TELEGRAM_DISABLE_PROVISIONING_PROFILES=1
 else
-  # 真机：用自签证书 + 重新生成的未过期假描述文件（bundle id 与 config/dev.json 一致），
-  # 产出 iphoneos IPA，交给侧载工具用企业证书重签后安装。
+  # 真机未签名构建：--features=disable_legacy_signing 跳过所有 codesign；
+  # 仍需保留描述文件属性（provisioning_profile_partial 要求设备构建必须有 profile），
+  # 因此继续生成 bundle id 匹配、未过期的假描述文件。
+  export TELEGRAM_UNSIGNED_IPA=1
   bash "$ROOT/scripts/08_prepare_device_codesigning.sh"
   args+=(--codesigningInformationPath="$ROOT/ci-fake-codesigning")
-  ( cd "$UPSTREAM_DIR" && python3 build-system/Make/ImportCertificates.py --path "$ROOT/ci-fake-codesigning/certs" )
+  echo "真机模式：未签名 IPA（跳过 codesign，供侧载工具重签）"
 fi
 
 if [ "${OVERRIDE_XCODE:-0}" = "1" ]; then
