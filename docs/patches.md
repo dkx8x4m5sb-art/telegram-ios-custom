@@ -9,6 +9,7 @@
 | `02-translation-unlocked.patch` | 全局翻译不需要会员 | `TextProcessingScreen.swift`、`TextProcessingTranslateContentComponent.swift` | 两处 `hasPremium` 改为运行时开关（默认放行）；AI 文本处理收到 `AICOMPOSE_FLOOD_PREMIUM` 时不再展示「升级会员」按钮 | 普通消息/聊天翻译本身上游已无会员门；服务端 AI 额度限制无法绕过 |
 | `03-download-unthrottle.patch` | 去除下载限速 | `FetchV2.swift`、`ChatControllerLoadDisplayNode.swift` | 并发 16→32、CDN 并行 32→64、初始窗口 6→16、分片 128K→256K / 512K→1M、吞吐阈值下调；关闭「下载限速，开通会员提速」弹窗 | 服务端 `FLOOD_PREMIUM_WAIT` 限速仍在；本地测速按 `docs/acceptance.md` 验证收益 |
 | `04-debug-skip-login.patch` | 离线预览界面（调试用） | `Account.swift`、`SharedAccountContext.swift`、`TelegramRootController.swift` | 运行时环境变量 `TELEGRAM_CUSTOM_DEBUG_ACCOUNT=1` 时：无账户则创建账户记录，并在 postbox 播种 `AuthorizedAccountState` + 本地 `Debug User` 好友，跳过登录直接进入主界面；`TELEGRAM_CUSTOM_DEBUG_OPEN_SETTINGS=1` 时启动 3 秒后自动打开设置页 | 仅运行时开关生效，默认为关；无网络授权，聊天/翻译/下载等依赖服务端的功能不可用，仅用于验证界面 |
+| `05-app-group-fallback.patch` | 企业证书重签后白屏修复 | `AppDelegate.swift` | `containerURL(forSecurityApplicationGroupIdentifier:)` 返回 nil 时回退到 App 沙盒的 `Library/Application Support/Telegram` 作为数据根目录，不再直接停在 Error 2/白屏 | 始终生效；正常签名（App Groups 可用）时行为不变；回退模式下扩展无法与主 App 共享数据 |
 | `ci-sim-disable-provisioning-profiles.patch` | CI 构建开关（模拟器/真机） | `build-system/Make/Make.py` | `SIM_ONLY=1` 且 `TELEGRAM_DISABLE_PROVISIONING_PROFILES=1` 时注入 `--//Telegram:disableProvisioningProfiles`；真机且 `TELEGRAM_UNSIGNED_IPA=1` 时注入 `--features=disable_legacy_signing`（跳过 codesign，产出未签名 IPA） | 模拟器：免 profile；真机：未签名，供侧载工具重签 |
 
 ## 应用与校验
