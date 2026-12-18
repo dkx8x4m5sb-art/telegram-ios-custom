@@ -21,12 +21,15 @@
 | 9 | 49829871545 | compile | 有 | 失败 | 补丁 02 把 `let hasPremium = true` 后 Swift 6 报 `TextProcessingScreen.swift:1086:51: error: will never be executed`（常量分支被判定不可达）→ 改为运行时开关 `ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_NO_PREMIUM"] != "1"` |
 | 10 | **49865008638** | compile | **有** | **构建成功 + 冒烟启动成功**（作业末尾因 runner 磁盘写日志 ENOSPC 被标失败） | 补丁应用 3/3、`swiftc -parse` 9 文件通过；源码 2.6 min、生成工程 19.9 min、构建 **147.9 min**（12,107 actions，18:22:38→20:50:48）；产物 `Telegram.ipa`（220,877,971 B 压缩包）上传成功；模拟器（iPhone 18 Pro）安装并启动，PID 88408，截图 `launch.png` 显示 Telegram 引导页（"Start Messaging"）；`launch.log` 因磁盘仅剩 ~3.3 GiB 写入失败，且上传完冒烟产物后 runner 自身 `_diag` 日志写满磁盘导致作业结论为 failure（与代码无关） |
 | 11 | **49957125245** | compile | **有（01~04）** | **全绿：构建 + 冒烟（跳过登录直达设置页）成功** | 补丁 4/4 应用、`swiftc -parse` 12 文件通过；拉源码 2.75 min、生成工程 14.75 min、构建 **117.5 min**（02:29:25→04:26:55）；上传产物后清理中间产物（磁盘 ~10 GiB 可用），冒烟成功采集 `launch.log`（12K）；调试账号模式下启动后自动进入**设置页**：显示 `Debug User`、My Profile / Saved Messages / Recent Calls / Devices / Chat Folders / Notifications and Sounds / Privacy and Security 等，**无 Premium / Business / Gift 行**，进程无崩溃；作业结论 success |
+| 12 | 49978863879 | compile | 有（01~04） | 失败 | 真机首次尝试：`08_prepare_device_codesigning.sh` 用 `security find-identity -v` 查自签证书身份，因未受系统信任返回 0 个有效身份（`0 valid identities found`），未进入编译 |
+| 13 | 49979443623 | compile | 有（01~04） | 取消 | 修复身份解析后派发，随后按"构建未签名 IPA"需求主动取消，改用未签名模式 |
+| 14 | **49979734860** | compile | **有（01~04）** | **全绿：真机未签名 IPA 构建 + 校验成功** | 补丁 4/4 应用、`swiftc -parse` 12 文件通过；跳过 Xcode 工程生成；拉源码 2.6 min；构建 **98.3 min**（05:00:35→06:38:51，Bazel `--features=disable_legacy_signing` 跳过 codesign，Bazel 12063 actions）；产物 `Telegram.ipa`（728,827,746 B，压缩包 219,546,608 B）；`09_verify_ipa.sh`（`CONFIGURATION=debug_arm64 EXPECT_UNSIGNED=1`）在 CI 与本地均通过：`iphoneos27.1`、`LC_BUILD_VERSION platform=2`、arm64、bundle id `org.d4b590ab5a123a9b.Telegram`、13.5 (16)、主 App 与 6 个 `.appex` 均无 `_CodeSignature`、含占位 `embedded.mobileprovision` |
 
-## 结论（截至 2026-12-17 04:37 UTC）
+## 结论（截至 2026-12-18 00:35 UTC）
 
-- **带补丁 01~04 的模拟器包编译成功、冒烟全绿**：在 iOS 27.1 模拟器（iPhone 18 Pro）中以调试账号模式启动，跳过登录直接进入主界面并自动打开设置页，截图见 `launch.png`；界面无 Premium / Business / Gift 入口，无崩溃。
-- Bundle ID：`org.c32d14f8c4f030e0.Telegram`；版本 13.5 (12)；SDK `iphonesimulator27.1`；架构 arm64。
-- 调试账号为离线状态（无网络授权），只验证界面层；翻译放行、下载限速需用真实 `api_id/api_hash` 登录后实测（占位凭证只能编译不能登录，见 `docs/acceptance.md`）。
+- **真机未签名包构建成功并通过校验（Run 49979734860）**：`iphoneos27.1`、arm64、`LC_BUILD_VERSION platform=2`、bundle id `org.d4b590ab5a123a9b.Telegram`、13.5 (16)；主 App 与 6 个扩展均无 `_CodeSignature`（`--features=disable_legacy_signing`），含占位 `embedded.mobileprovision`；产物 `Telegram-device-unsigned.ipa`（696 MB，sha256 前缀 `934b49704926b68b`），Release `v1.1-device-unsigned`。交给侧载工具 + 企业证书重签后安装（iOS ≥ 15.0）。
+- **带补丁 01~04 的模拟器包此前已验证（Run 49957125245）**：iOS 27.1 模拟器以调试账号模式跳过登录直达设置页，界面无 Premium / Business / Gift 入口，无崩溃；截图 `launch.png`。
+- 两类包均使用占位 `api_id/api_hash`，无法登录官方服务器；翻译放行、下载限速需配置真实凭证后实测（见 `docs/acceptance.md`）。
 - 历史对照：Run 49865008638 的 `launch.png` 备份为 `launch-onboarding.png`（未启用调试账号，停在引导页）。
 
 ## 已完成的本地/离线测试
