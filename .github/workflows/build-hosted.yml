@@ -44,7 +44,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-ios-hosted
+  # 每次运行独立分组，避免第二个运行在 pending 里排队等待（曾导致 15 分钟排队被取消）
+  group: build-ios-hosted-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
