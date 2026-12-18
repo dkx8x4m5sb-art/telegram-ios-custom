@@ -1,0 +1,31 @@
+diff --git a/submodules/SettingsUI/Sources/Language Selection/LocalizationListControllerNode.swift b/submodules/SettingsUI/Sources/Language Selection/LocalizationListControllerNode.swift
+index 5cf2a3e7..b7f27a39 100644
+--- a/submodules/SettingsUI/Sources/Language Selection/LocalizationListControllerNode.swift	
++++ b/submodules/SettingsUI/Sources/Language Selection/LocalizationListControllerNode.swift	
+@@ -506,7 +506,11 @@ final class LocalizationListControllerNode: ViewControllerTracingNode {
+                 return
+             }
+             
+-            let isPremium = peer?.isPremium ?? false
++            // [custom] Translation settings are not gated by Premium on the client.
++            var isPremium = peer?.isPremium ?? false
++            if ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_NO_PREMIUM"] != "1" {
++                isPremium = true
++            }
+                         
+             var entries: [LanguageListEntry] = []
+             var activeLanguageCode: String?
+diff --git a/submodules/TelegramUI/Sources/ChatControllerNode.swift b/submodules/TelegramUI/Sources/ChatControllerNode.swift
+index ea9b3ab6..3cb70039 100644
+--- a/submodules/TelegramUI/Sources/ChatControllerNode.swift
++++ b/submodules/TelegramUI/Sources/ChatControllerNode.swift
+@@ -2045,7 +2045,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
+                     theme: self.chatPresentationInterfaceState.theme,
+                     strings: self.chatPresentationInterfaceState.strings,
+                     info: TranslateHeaderPanelComponent.Info(
+-                        isPremium: self.chatPresentationInterfaceState.isPremium,
++                        // [custom] Translation panel is not gated by Premium on the client.
++                        isPremium: ProcessInfo.processInfo.environment["TELEGRAM_CUSTOM_NO_PREMIUM"] != "1" || self.chatPresentationInterfaceState.isPremium,
+                         isActive: translationState.isEnabled,
+                         fromLang: translationState.fromLang,
+                         toLang: translationState.toLang,
